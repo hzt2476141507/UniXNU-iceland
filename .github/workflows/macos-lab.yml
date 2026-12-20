@@ -201,6 +201,21 @@ jobs:
           # iceland verifies the root windows with compile-time image pins (ICELAND_*_IMAGE_SHA256),
           # not with the sheng-style verified-root policy hash tables, so no --object *.vroot.
           ./unixnu build userdata --os macos-27
+      - name: Stage small debug artifacts (UEFI FD + boot.json + as-built includes)
+        run: |
+          mkdir -p artifacts-small
+          FD=$(find uefi-iceland/Build -name 'SILICIUM_UEFI.fd' 2>/dev/null | head -1)
+          echo FD=$FD; ls -la $FD || true
+          [ -n "$FD" ] && cp "$FD" artifacts-small/ || true
+          cp uefi-iceland/Platforms/OnePlus/icelandPkg/Include/APRIORI.inc artifacts-small/ 2>/dev/null || true
+          cp uefi-iceland/Platforms/OnePlus/icelandPkg/Include/DXE.inc artifacts-small/ 2>/dev/null || true
+          cp UniXNU/out/iceland/macos-27.3-26C5035r/iceland_macos/boot/boot.json artifacts-small/ 2>/dev/null || true
+          ls -la artifacts-small
+      - uses: actions/upload-artifact@v4
+        with:
+          name: iceland-uefi-fd
+          path: artifacts-small/
+          retention-days: 3
       - name: Stage device artifacts
         env:
           BUILD_ROOT_STORAGE: ${{ inputs.root_storage }}
