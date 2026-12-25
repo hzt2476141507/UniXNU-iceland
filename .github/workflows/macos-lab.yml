@@ -79,7 +79,7 @@ jobs:
       - name: Check out firmware bundle + vendor DXE (private)
         uses: actions/checkout@v4
         with:
-          repository: KMUIPRO/iceland-firmware
+          repository: hzt2476141507/iceland-firmware
           ref: ${{ inputs.firmware_ref }}
           path: firmware
           ssh-key: ${{ secrets.FIRMWARE_DEPLOY_KEY }}
