@@ -17,15 +17,15 @@ from pathlib import Path
 
 DEVICE_DEFAULT = Path(__file__).resolve().parents[1]
 
-# 12GB+256GB unit (SAMSUNG KLUEG4RHKF-F0H1): pins below are the live OPD2513 firmware
-# captured in device-evidence/backup/opd2513-backup.tar (2026-12-12).
+# 12GB+256GB unit (SAMSUNG KLUEG4RHKF-F0H1): pins below are this unit's own OPD2513
+# firmware from the 17.0.0.105 OTA vendor.img (extracted 2026-12-26).
 # The 16GB+512GB baseline pins (gmu 7e2f9381..., sqe 1f1c7bae..., zap 36ed0f27...) belonged to
 # the author's unit; aqe is identical across both units.
 EXPECTED_FIRMWARE = {
-    'iceland_gmu_firmware': ('gen80200_gmu.bin', '06f4484fa06f91638aa4ae2412051bcddffdad69a7e2f83849c72412e6daa44d'),
-    'iceland_sqe_firmware': ('gen80200_sqe.fw', 'e2d4e74282f50e40788b83b9ba4a5f5894c7975ed356c03a0161372d78f12932'),
+    'iceland_gmu_firmware': ('gen80200_gmu.bin', '259c6a9f3b59333da4d99a966dc313853b571989b35022464ceb38e9aaef4e8c'),
+    'iceland_sqe_firmware': ('gen80200_sqe.fw', '1f1c7bae8050a9910902ec42b3d741ff3a68bc21114dea966a502ade2a9b606d'),
     'iceland_aqe_firmware': ('gen80200_aqe.fw', 'ed7916ca84e663d63fa94b0d40cc8c222e362e6cff860c539a8cca30d3721b68'),
-    'iceland_zap_firmware': ('gen80200_zap.mbn', 'a19a82e9aaadc2f99f9b4b4e5dd594ced0691463dc305757a00d4ee355e4e06d'),
+    'iceland_zap_firmware': ('gen80200_zap.mbn', '04c7032cefba096dc1f1c9e3b8ccc58dc9f25b3fe41d08827d056d5de1fe7e7d'),
 }
 
 
