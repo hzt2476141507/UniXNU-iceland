@@ -10,13 +10,14 @@ kit = "iceland"
 
 [userdata]
 # 12GB+256GB unit (SAMSUNG KLUEG4RHKF-F0H1, 61,853,696 x 4096 B, lastUsable LBA 61853690):
-# plan B dual-boot -- Android userdata (sda15) shrunk to 4444908..39833594 (135.0 GiB),
-# macOS unixnu (sda16) 39833595..61853690 (84.0 GiB, verified against adapted/gpt-plan-B).
+# custom plan B dual-boot (rebalanced): Android userdata (sda15) 4444908..29610731 (96.0 GiB),
+# macOS unixnu (sda16) 29610732..61853690 (123.0 GiB).
+# (upstream 12GB+256GB baseline was Android userdata 135 GiB + unixnu 84 GiB.)
 # (16GB+512GB baseline: XBSTOR, unixnu 45801216..124444415 = 300.000 GiB, Android userdata 157.762 GiB.)
 # Plan A (macOS-only) would use first_lba = 4444908 with the same last_lba.
 # MUST match the GPT written to the device; the XNU UFS patch iceland-board-ufs-pac.patch
 # and package/IcelandSourceStorage.cpp carry the same constants.
-first_lba = 39833595
+first_lba = 29610732
 last_lba = 61853690
 lba_bytes = 4096
 
@@ -174,7 +175,7 @@ tool = "scripts/build-boot-runtime.py"
 target = "macos27"
 build = "26C5035r"
 data_seed_tool = "scripts/make-macos-data-seed.py"
-data_gib = 64   # plan B: 64 GiB Data (16GB+512GB baseline used 128 GiB; plan A could keep 128)
+data_gib = 96   # custom plan B: 96 GiB Data inside 123 GiB unixnu (upstream plan B used 64 GiB)
 gpu_addon = false   # first-boot milestone: skip the NativeMetal userland bundle (A840 support not in
                     # upstream NativeMetal yet); NativeLegacyDisplay software rendering still reaches the
                     # desktop. Re-enable once the A840 Metal branch is available.

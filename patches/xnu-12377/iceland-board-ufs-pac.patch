@@ -286,11 +286,11 @@ index fea9411..22ea59c 100644
 +#define OPD_LOG_FIRST_LBA     49736ULL
 +#define OPD_LOG_MAX_SECTORS   2048ULL
 +#define OPD_RAWDUMP_LAST_LBA  115271ULL
-+/* 256GB plan B dual-boot (Android userdata 4444908..39833594 + macOS unixnu 84 GiB).
++/* 256GB custom plan B dual-boot (Android userdata 4444908..29610731 96 GiB + macOS unixnu 29610732..61853690 123 GiB).
 + * Plan A (macOS-only) instead uses 4444908 / 61853690; the 16GB+512GB baseline used
 + * 45801216 / 124444415. Must match the on-disk GPT exactly or opd_verify_gpt_locked()
 + * fails and the macOS Data volume becomes read-only. */
-+#define OPD_UNIXNU_FIRST_LBA  39833595ULL
++#define OPD_UNIXNU_FIRST_LBA  29610732ULL
 +#define OPD_UNIXNU_LAST_LBA   61853690ULL
 +#define OPD_UNIXNU_SECTORS    (OPD_UNIXNU_LAST_LBA - OPD_UNIXNU_FIRST_LBA + 1ULL)
 +#define OPD_MAX_XFER_SECS     28U  /* 112 KiB per SCSI command */
