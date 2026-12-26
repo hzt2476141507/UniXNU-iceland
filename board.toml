@@ -63,6 +63,14 @@ archives = [
 # (out/<device>/<profile>/<name>/device-tree/hardware.dtb); [bootimg] dtb is resolved against
 # the assembled tree, and the boot image embeds this dtb after the firmware volume.
 dtb = "../device-tree/hardware.dtb"
+max_image_bytes = 100663296     # boot_a/b are 0x6000000 (96 MiB)
+
+[bootimg.image]
+# 200 MiB raw payload ramdisk makes a 211 MB boot.img; fastboot boot of that
+# image ends in EDL (boot partition is 96 MiB).  UniXNURamDiskDxe reads
+# UNXNFAT1, so store the FAT as 1 MiB UEFI-compressed chunks instead.
+ramdisk_compression = "uefi-chunks"
+ramdisk_max_bytes = 94371840    # 90 MiB, leaves kernel + dtb room in 96 MiB
 
 [device_tree]
 source = "device:dts/iceland.dts"
