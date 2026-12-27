@@ -75,7 +75,7 @@ jobs:
           repository: hzt2476141507/uefi-iceland
           ref: ${{ inputs.uefi_ref }}
           path: uefi-iceland
-          submodules: recursive
+          submodules: false
       - name: Check out firmware bundle + vendor DXE (private)
         uses: actions/checkout@v4
         with:
