@@ -1,0 +1,229 @@
+﻿name: iceland macOS lab (26C5035r build, no local Mac needed)
+
+# Cloud build modeled on UniXNU-sheng's macos-lab.yml: the Data seed, the XNU
+# kernel, the payload and the boot image are all produced on a GitHub Actions
+# macOS runner. The tablet is never touched here - flashing stays on the local
+# Linux machine (adb/fastboot).
+
+on:
+  workflow_dispatch:
+    inputs:
+      core_ref:
+        description: UniXNU core branch or commit
+        type: string
+        default: 46e733132a52b16fb92f12802cfbe244814e6f2b
+      uefi_ref:
+        description: iceland UEFI tree (branch or commit)
+        type: string
+        default: main
+      firmware_ref:
+        description: firmware bundle repo (branch or commit)
+        type: string
+        default: main
+      root_storage:
+        description: Build the userdata root image
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: iceland-macos-lab-${{ github.ref }}-${{ inputs.root_storage }}
+  cancel-in-progress: false
+
+jobs:
+  images:
+    runs-on: macos-26
+    timeout-minutes: 360
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
+      UNIXNU_IPSW_JOBS: 16
+      UNIXNU_UEFI: ${{ github.workspace }}/uefi-iceland
+      HOMEBREW_NO_AUTO_UPDATE: 1
+      GITHUB_TOKEN: ${{ github.token }}
+      UNIXNU_UNIQUE_CHIP_ID: ${{ secrets.UNIXNU_UNIQUE_CHIP_ID }}
+      UNIXNU_LAB_PASSWORD: ${{ secrets.UNIXNU_LAB_PASSWORD }}
+    steps:
+      - name: Check out device sources
+        uses: actions/checkout@v4
+        with:
+          path: device
+      - name: Check out core sources
+        uses: actions/checkout@v4
+        with:
+          repository: UniXNU/UniXNU
+          ref: ${{ inputs.core_ref }}
+          path: UniXNU
+          submodules: recursive
+      - name: Check out shared Qualcomm sources (UniXNU-sheng)
+        uses: actions/checkout@v4
+        with:
+          repository: UniXNU/UniXNU-sheng
+          ref: main
+          path: UniXNU-sheng
+          submodules: recursive
+      - name: Check out SM8850 SoC feed
+        uses: actions/checkout@v4
+        with:
+          repository: hzt2476141507/UniXNU-sm8850-common
+          ref: main
+          path: UniXNU-sm8850-common
+      - name: Check out iceland UEFI tree (public, source only)
+        uses: actions/checkout@v4
+        with:
+          repository: hzt2476141507/uefi-iceland
+          ref: ${{ inputs.uefi_ref }}
+          path: uefi-iceland
+          submodules: recursive
+      - name: Check out firmware bundle + vendor DXE (private)
+        uses: actions/checkout@v4
+        with:
+          repository: hzt2476141507/iceland-firmware
+          ref: ${{ inputs.firmware_ref }}
+          path: firmware
+          ssh-key: ${{ secrets.FIRMWARE_DEPLOY_KEY }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+      - name: Stage firmware and vendor DXE into the build tree
+        run: |
+          mkdir -p device/.cache/firmware
+          cp -r firmware/.cache/firmware/. device/.cache/firmware/
+          mkdir -p uefi-iceland/Binaries
+          cp -r firmware/Binaries/iceland uefi-iceland/Binaries/
+          test -d uefi-iceland/Binaries/iceland/QcomPkg/Drivers/UFSDxe || { echo "vendor DXE missing in the firmware repo"; exit 1; }
+      - name: Lay out the iceland workspace (checkouts + inputs)
+        run: |
+          WSROOT="$(dirname "$GITHUB_WORKSPACE")"
+          mkdir -p "$WSROOT/checkouts" "$WSROOT/inputs"
+          ln -sfn "$GITHUB_WORKSPACE/device" "$WSROOT/checkouts/UniXNU-iceland"
+          ln -sfn "$GITHUB_WORKSPACE/UniXNU" "$WSROOT/checkouts/UniXNU"
+          ln -sfn "$GITHUB_WORKSPACE/UniXNU-sheng" "$WSROOT/checkouts/UniXNU-sheng"
+          ln -sfn "$GITHUB_WORKSPACE/UniXNU-sm8850-common" "$WSROOT/checkouts/UniXNU-sm8850-common"
+          mkdir -p "$WSROOT/inputs/gpu-fw" "$WSROOT/inputs/touch-fw" "$GITHUB_WORKSPACE/inputs/gpu-fw" "$GITHUB_WORKSPACE/inputs/touch-fw"
+          cp device/.cache/firmware/gpu-fw/* "$WSROOT/inputs/gpu-fw/"
+          cp device/.cache/firmware/touch-fw/* "$WSROOT/inputs/touch-fw/"
+          cp device/.cache/firmware/gpu-fw/* "$GITHUB_WORKSPACE/inputs/gpu-fw/"
+          cp device/.cache/firmware/touch-fw/* "$GITHUB_WORKSPACE/inputs/touch-fw/"
+          echo "ICELAND_GPU_FW_DIR=$GITHUB_WORKSPACE/inputs/gpu-fw" >> "$GITHUB_ENV"
+      - name: Diagnose SDK header locations (HIDDriverKit)
+        run: |
+          echo "== xcrun sdk paths =="
+          xcrun --sdk iphoneos --show-sdk-path
+          xcrun --sdk macosx --show-sdk-path
+          echo "== DriverKit SDKs =="
+          ls -d /Applications/Xcode*.app/Contents/Developer/Platforms/DriverKit.platform/Developer/SDKs/*.sdk 2>/dev/null
+          echo "== deep find HIDDriverKit =="
+          find /Applications /Library/Developer -maxdepth 20 -iname "*HIDDriverKit*" 2>/dev/null | head -12
+          echo "== deep find IOHIDDevice.h =="
+          find /Applications /Library/Developer -maxdepth 22 -name "IOHIDDevice.h" 2>/dev/null | head -12
+          echo "== DriverKit.sdk layout =="
+          for d in /Applications/Xcode_26.6.app/Contents/Developer/Platforms/DriverKit.platform/Developer/SDKs/*.sdk; do
+            echo "-- $d"; ls "$d" 2>/dev/null; ls "$d/System/DriverKit/System/Library/Frameworks" 2>/dev/null | head -8; ls "$d/System/Library/Frameworks" 2>/dev/null | grep -i -E "driverkit|hid" | head -5;
+          done
+      - name: Install build tools
+        run: |
+          brew install dtc llvm lld llvm@22 lld@22 cmake mtools ninja bison pkgconf rustup unifdef openssl@3 zstd blacktop/tap/ipsw
+          {
+            echo "$HOME/.cargo/bin"
+            echo "/opt/homebrew/opt/bison/bin"
+          } >> "$GITHUB_PATH"
+          python3 - <<'PYTHON'
+          from pathlib import Path
+          toolchain = Path('uefi-toolchain').resolve()
+          toolchain.mkdir()
+          for name in ('clang', 'llvm-lib', 'llvm-rc', 'lld-link'):
+              package = 'lld@22' if name == 'lld-link' else 'llvm@22'
+              (toolchain / name).symlink_to(Path('/opt/homebrew/opt') / package / 'bin' / name)
+          with Path(__import__('os').environ['GITHUB_ENV']).open('a') as output:
+              output.write('CLANG_BIN=' + str(toolchain) + '/\n')
+          PYTHON
+          rustup toolchain install 1.98.0 --profile minimal --component rust-src
+      - name: Restore build inputs
+        id: build-cache
+        uses: actions/cache/restore@v4
+        with:
+          key: iceland-macos27-build-v1-${{ runner.os }}-${{ github.run_id }}
+          restore-keys: iceland-macos27-build-v1-${{ runner.os }}-
+          path: |
+            UniXNU/out/feeds
+            UniXNU/out/iceland/macos-27.3-26C5035r/iceland_macos/tree/.cache/xnu-work
+            UniXNU/out/iceland/macos-27.3-26C5035r/iceland_macos/runtime/data.dbr
+            device/.cache/firmware
+      - name: Prepare installation
+        working-directory: UniXNU
+        run: |
+          ./unixnu defconfig iceland_macos_defconfig -D ../device --os macos-27
+          ./unixnu fetch --os macos-27
+          python3 ../device/scripts/prepare-macos-install.py
+      - name: Build Ath12kWifi kernel objects
+        run: |
+          mkdir -p "$HOME/unixnu-out/iceland"
+          PYTHONPATH="$PWD/UniXNU/scripts" UNIXNU_XNU_ARCH=arm64e UNIXNU_IOS_VERSION=27.0 \
+            python3 UniXNU-sheng/scripts/build-ath12k-wifi.py UniXNU-sheng/drivers/Ath12kWifi \
+            "$HOME/unixnu-out/iceland/ath12k-wifi-macos27"
+          ls "$HOME/unixnu-out/iceland/ath12k-wifi-macos27"/*.o | wc -l
+          echo "ICELAND_ATH12K_OBJS_DIR=$HOME/unixnu-out/iceland/ath12k-wifi-macos27" >> "$GITHUB_ENV"
+      - name: Build images
+        id: build-images
+        working-directory: device
+        run: scripts/package.sh --os macos-27 --uefi ../uefi-iceland
+      - name: Build root storage
+        if: inputs.root_storage
+        working-directory: UniXNU
+        run: |
+          # iceland verifies the root windows with compile-time image pins (ICELAND_*_IMAGE_SHA256),
+          # not with the sheng-style verified-root policy hash tables, so no --object *.vroot.
+          ./unixnu build userdata --os macos-27
+      - name: Stage small debug artifacts (UEFI FD + boot.json + as-built includes)
+        run: |
+          mkdir -p artifacts-small
+          FD=$(find uefi-iceland/Build -name 'SILICIUM_UEFI.fd' 2>/dev/null | head -1)
+          echo FD=$FD; ls -la $FD || true
+          [ -n "$FD" ] && cp "$FD" artifacts-small/ || true
+          cp uefi-iceland/Platforms/OnePlus/icelandPkg/Include/APRIORI.inc artifacts-small/ 2>/dev/null || true
+          cp uefi-iceland/Platforms/OnePlus/icelandPkg/Include/DXE.inc artifacts-small/ 2>/dev/null || true
+          cp UniXNU/out/iceland/macos-27.3-26C5035r/iceland_macos/boot/boot.json artifacts-small/ 2>/dev/null || true
+          ls -la artifacts-small
+      - uses: actions/upload-artifact@v4
+        with:
+          name: iceland-uefi-fd
+          path: artifacts-small/
+          retention-days: 3
+      - name: Stage device artifacts
+        env:
+          BUILD_ROOT_STORAGE: ${{ inputs.root_storage }}
+        run: |
+          mkdir artifacts
+          target=UniXNU/out/iceland/macos-27.3-26C5035r/iceland_macos
+          cp "$target/boot/boot.img" "$target/payload/payload.img" "$target/kernel/kernel.macho" "$target/package.manifest.json" artifacts/
+          cp "$target/runtime/data.dbr" artifacts/
+          if [ "$BUILD_ROOT_STORAGE" = true ]; then
+            cp "$target/userdata/userdata-root.json" artifacts/
+            zstd -T0 -3 --sparse "$target/userdata/userdata-root.img" -o artifacts/userdata-root.img.zst
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: iceland-macos-27
+          path: artifacts/
+          compression-level: 0
+          retention-days: 1
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: build-logs
+          path: UniXNU/out/iceland/*/*/logs/*.log
+          retention-days: 1
+      - name: Save build inputs
+        if: always() && steps.build-images.outcome == 'success' && steps.build-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          key: iceland-macos27-build-v1-${{ runner.os }}-${{ github.run_id }}
+          path: |
+            UniXNU/out/feeds
+            UniXNU/out/iceland/macos-27.3-26C5035r/iceland_macos/tree/.cache/xnu-work
+            UniXNU/out/iceland/macos-27.3-26C5035r/iceland_macos/runtime/data.dbr
+            device/.cache/firmware
+
+

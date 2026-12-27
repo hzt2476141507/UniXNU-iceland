@@ -5,13 +5,13 @@ name = "iceland"
 soc = "SM8850P"
 soc_source = "sm8850"
 os_profile = "macos-27.3-26C5035r"
-description = "OnePlus Pad 3 Pro (OPD2513 / OP6547L1, SM8850P, 16 GB RAM, 3392x2400)"
+description = "OnePlus Pad 3 Pro (OPD2513 / OP6547L1, SM8850P, 12 GB RAM, 256 GB, 3392x2400)"
 kit = "iceland"
 
 [userdata]
 # Dedicated non-overlapping 300.000 GiB UniXNU partition (sda20 "unixnu", merged 155 GiB WinData sda21 back into unixnu).
-first_lba = 45801216
-last_lba = 124444415
+first_lba = 29610732
+last_lba = 61853690
 lba_bytes = 4096
 
 [components]
@@ -111,6 +111,9 @@ kernel-ctrr-to-be-enabled = 0
 volume = "ICELANDESP"
 size_mib = 200
 timeout = 1
+# 12GB unit: high DRAM window 0x8c0000000 + 9 GiB (dts memory@8c0000000).
+# The ADT builder verifies this against the DTS.
+dram_size = "0x240000000"
 loader = "firmware"
 title = "UniXNU macOS (OPD2513)"
 tools = true
@@ -156,7 +159,7 @@ tool = "scripts/build-boot-runtime.py"
 target = "macos27"
 build = "26C5035r"
 data_seed_tool = "scripts/make-macos-data-seed.py"
-data_gib = 128
+data_gib = 96
 skip_setup = true
 boot_shims = true
 trust_components = ["StaticTrustCache", "Cryptex1,SystemTrustCache", "Cryptex1,AppTrustCache"]

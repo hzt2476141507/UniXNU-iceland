@@ -230,7 +230,7 @@ index fea9411..22ea59c 100644
 + *   - Write Zone A (bounded log): GPT[11] "rawdump" first 8 MiB
 + *       LBA 49736 .. 51783 inclusive (2048 sectors x 4096 B)
 + *   - Write Zone B (persistent macOS Data): GPT[16] "unixnu" upper window
-+ *       LBA [opd_unixnu_data_min_lba .. 124444415] strictly above SHNGROOT
++ *       LBA [opd_unixnu_data_min_lba .. 61853690] strictly above SHNGROOT
 + *   - PSCI 1.0 SMC SYSTEM_RESET: 0x84000009
 + * ========================================================================= */
 +#include <string.h>
@@ -283,8 +283,8 @@ index fea9411..22ea59c 100644
 +#define OPD_LOG_FIRST_LBA     49736ULL
 +#define OPD_LOG_MAX_SECTORS   2048ULL
 +#define OPD_RAWDUMP_LAST_LBA  115271ULL
-+#define OPD_UNIXNU_FIRST_LBA  45801216ULL
-+#define OPD_UNIXNU_LAST_LBA   124444415ULL
++#define OPD_UNIXNU_FIRST_LBA  29610732ULL
++#define OPD_UNIXNU_LAST_LBA   61853690ULL
 +#define OPD_UNIXNU_SECTORS    (OPD_UNIXNU_LAST_LBA - OPD_UNIXNU_FIRST_LBA + 1ULL)
 +#define OPD_MAX_XFER_SECS     28U  /* 112 KiB per SCSI command */
 +#define OPD_RING_SIZE         (512U * 1024U)

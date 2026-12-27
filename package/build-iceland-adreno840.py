@@ -18,10 +18,10 @@ from pathlib import Path
 DEVICE_DEFAULT = Path(__file__).resolve().parents[1]
 
 EXPECTED_FIRMWARE = {
-    'iceland_gmu_firmware': ('gen80200_gmu.bin', '7e2f9381dbae6ba3eda632e51e07377a90a9549e2e164a033255ab4ecd431ba8'),
-    'iceland_sqe_firmware': ('gen80200_sqe.fw', '1f1c7bae8050a9910902ec42b3d741ff3a68bc21114dea966a502ade2a9b606d'),
+    'iceland_gmu_firmware': ('gen80200_gmu.bin', '06f4484fa06f91638aa4ae2412051bcddffdad69a7e2f83849c72412e6daa44d'),
+    'iceland_sqe_firmware': ('gen80200_sqe.fw', 'e2d4e74282f50e40788b83b9ba4a5f5894c7975ed356c03a0161372d78f12932'),
     'iceland_aqe_firmware': ('gen80200_aqe.fw', 'ed7916ca84e663d63fa94b0d40cc8c222e362e6cff860c539a8cca30d3721b68'),
-    'iceland_zap_firmware': ('gen80200_zap.mbn', '36ed0f27e04909bc961286041ae918fbf9f81e7d88381b6b87a1a3ccf12cb862'),
+    'iceland_zap_firmware': ('gen80200_zap.mbn', 'a19a82e9aaadc2f99f9b4b4e5dd594ced0691463dc305757a00d4ee355e4e06d'),
 }
 
 
